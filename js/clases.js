@@ -88,7 +88,10 @@ class Show {
    * @returns {Show}
    */
   static fromApi(data, episodes = []) {
-    //...
+    if (!data || typeof data !== "object") {
+      console.warn("Show.fromApi: dades de l'API no vàlides");
+      return null;
+    }
   }
 
   /** Objeto plano con todos los datos que hay que guardar. */
@@ -270,17 +273,13 @@ class ShowList {
       // Format T2E5 si ha començat; si no, "Sense començar"
       const progressText = progress.hasStarted
         ? `T${progress.currentSeason}E${progress.currentEpisode}`
-        : "Sense começar";
+        : "Sense començar";
       const ratingText = show.rating !== null ? show.rating : "Sense valoració";
       console.log(
         `${show.name}, ${show.type} - Valoració: ${ratingText} - Progrés: ${progressText}`,
       );
     });
   }
-
-  /* ===========================================================================
-     ETAPA 4 — Funciones flecha dentro de ShowList (2 puntos)
-     =========================================================================== */
 
   /**
    * afegeix més d'una serie a la vegada
@@ -330,10 +329,6 @@ class ShowList {
   sortShowsByPopularity = () => {
     return [...this.#entries].sort((a, b) => b.show.weight - a.show.weight);
   };
-
-  /* ===========================================================================
-     ETAPA 5.2 — markEpisodeWatched (forma parte de la etapa 5)
-     =========================================================================== */
 
   /**
    * Avanza el progreso de una serie hasta su siguiente episodio.
@@ -404,15 +399,32 @@ class ShowList {
    Usuario registrado, con sus datos y su lista de seguimiento.
 ===================================================== */
 class User {
-  // Datos del formulario de registro: name, surname, address, city,
-  // postalCode, email, username y password.
+  // Datos del formulario de registro: name, surname, address, city, ✔️
+  // postalCode, email, username y password.✔️
   // Lista de seguimiento: following (objeto ShowList).
 
   /* Constructor */
-
-  toJSON() {
-    //...
+  constructor(
+    name,
+    surname,
+    address,
+    city,
+    postalCode,
+    email,
+    username,
+    password,
+  ) {
+    this.name = name;
+    this.surname = surname;
+    this.address = address;
+    this.city = city;
+    this.postalCode = postalCode;
+    this.email = email;
+    this.username = username;
+    this.password = password;
   }
+
+  toJSON() {}
 
   /**
    * @param {Object}   data
