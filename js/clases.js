@@ -89,19 +89,71 @@ class Show {
    */
   static fromApi(data, episodes = []) {
     if (!data || typeof data !== "object") {
-      console.warn("Show.fromApi: dades de l'API no vàlides");
+      console.warn("Show.fromApi: dades de l'API no vàlides.");
       return null;
     }
+
+    const imageUrl =
+      data.image?.medium || data.image?.original || "../img/no-image.svg";
+
+    return new Show({
+      id: data.id,
+      name: data.name ?? "",
+      summary: data.summary ?? "",
+      premiered: data.premiered ?? null,
+      status: data.status ?? "",
+      rating: data.rating?.average ?? null,
+      type: data.type ?? "",
+      genres: Array.isArray(data.genres) ? [...data.genres] : [],
+      network: data.network ?? null,
+      webChannel: data.webChannel ?? null,
+      imageUrl,
+      weight: data.weight ?? 0,
+      episodes: Array.isArray(episodes) ? [...episodes] : [],
+    });
   }
 
   /** Objeto plano con todos los datos que hay que guardar. */
   toJSON() {
-    //...
+    return {
+      id: this.id,
+      name: this.name,
+      summary: this.summary,
+      premiered: this.premiered,
+      status: this.status,
+      rating: this.rating,
+      type: this.type,
+      genres: Array.isArray(this.genres) ? [...this.genres] : [],
+      network: this.network,
+      webChannel: this.webChannel,
+      imageUrl: this.imageUrl,
+      weight: this.weight,
+      episodes: Array.isArray(this.episodes) ? [...this.episodes] : [],
+    };
   }
 
   /** Crea un Show a partir del objeto que devuelve toJSON(). */
   static fromJSON(data) {
-    //...
+    if (!data || typeof data !== "object") {
+      console.warn("Show.fromJSON: dades no vàlides per reconstruir Show.");
+      return null;
+    }
+
+    return new Show({
+      id: data.id,
+      name: data.name,
+      summary: data.summary,
+      premiered: data.premiered,
+      status: data.status,
+      rating: data.rating,
+      type: data.type,
+      genres: data.genres,
+      network: data.network,
+      webChannel: data.webChannel,
+      imageUrl: data.imageUrl,
+      weight: data.weight,
+      episodes: data.episodes,
+    });
   }
 
   /* Añadid las funciones que consideréis necesarias */
@@ -153,21 +205,60 @@ class Progress {
   get hasStarted() {
     return this.currentEpisode > 0;
   }
+
   toJSON() {
-    //...
+    return {
+      showId: this.showId,
+      currentSeason: this.currentSeason,
+      currentEpisode: this.currentEpisode,
+    };
   }
 
   static fromJSON(data) {
-    //...
-  }
+    if (!data || typeof data !== "object") {
+      console.warn(
+        "Progress.fromJSON: dades no vàlides per reconstruir Progress.",
+      );
+      return null;
+    }
 
-  /* Añadid las funciones que consideréis necesarias */
+    return new Progress(
+      data.showId,
+      data.currentSeason ?? 0,
+      data.currentEpisode ?? 0,
+    );
+  }
 }
 
 /* =====================================================
    CLASE SHOWLIST
    Lista de series que sigue un usuario: pares { show, progress }.
 ===================================================== */
+
+const hasEpisodeAired = (episode, today = new Date()) => {
+  const dateValue = episode?.airstamp || episode?.airdate;
+  if (!dateValue) {
+    return true;
+  }
+  const airDate = new Date(dateValue);
+  if (Number.isNaN(airDate.getTime())) {
+    return true;
+  }
+  return airDate.getTime() <= today.getTime();
+};
+
+const isEpisodeAlreadyWatched = (progress, season, number) => {
+  if (!progress?.hasStarted) {
+    return false;
+  }
+  if (season < progress.currentSeason) {
+    return true;
+  }
+  if (season === progress.currentSeason && number <= progress.currentEpisode) {
+    return true;
+  }
+  return false;
+};
 class ShowList {
   /* Constructor y métodos de la PRA1 (addShow, removeShow,
        resetProgress, markEpisodeWatched, getters entries y shows…).
@@ -334,7 +425,7 @@ class ShowList {
    * Avanza el progreso de una serie hasta su siguiente episodio.
    * Devuelve el episodio marcado como visto, o null.
    */
-  markEpisodeWatched(showId) {
+  markEpisodeWatched(showId, today = new Date()) {
     const entry = this.#findEntry(showId);
 
     if (entry === null) {
@@ -351,6 +442,14 @@ class ShowList {
       );
       return null;
     }
+
+    if (!hasEpisodeAired(nextEpisode, today)) {
+      console.warn(
+        `ShowList.markEpisodeWatched: l'episodi T${nextEpisode.season}E${nextEpisode.number} encara no s'ha emès.`,
+      );
+      return null;
+    }
+
     entry.progress.advance(nextEpisode.season, nextEpisode.number);
     return nextEpisode;
   }
@@ -368,7 +467,44 @@ class ShowList {
    * @returns {Object|null} El episodio marcado, o null.
    */
   markWatchedUpTo(showId, season, number, today = new Date()) {
-    //...
+    const entry = this.#findEntry(showId);
+
+    if (entry === null) {
+      console.warn(
+        `ShowList.markWatchedUpTo: no existeix cap serie amb id = ${showId}`,
+      );
+      return null;
+    }
+    const episodes = Array.isArray(entry.show.episodes)
+      ? entry.show.episodes
+      : [];
+    const findEpisode = episodes.find(
+      (ep) => ep.season === season && ep.number === number,
+    );
+
+    if (!findEpisode) {
+      console.warn(
+        `ShowList.markWatchedUpTo: no existeix l'epiosdi T${season}E${number} a la sèrie amb id=${showId}.`,
+      );
+      return null;
+    }
+
+    if (isEpisodeAlreadyWatched(entry.progress, season, number)) {
+      console.warn(
+        `ShowList.markWatchedUpTo: l'episodi T${season}E${number} ja està marcat com a vist.`,
+      );
+      return null;
+    }
+
+    if (!hasEpisodeAired(targetEpisode, today)) {
+      console.warn(
+        `ShowList.markWatchedUpTo: l'episodi T${season}E${number} encara no s'ha emès.`,
+      );
+      return null;
+    }
+
+    const advanced = entry.progress.advance(season, number);
+    return advanced ? targetEpisode : null;
   }
 
   /**
@@ -376,7 +512,10 @@ class ShowList {
    * solo, para cada serie seguida, su id y su progreso.
    */
   toJSON() {
-    //...
+    return this.#entries.map(({ show, progress }) => ({
+      showId: show.id,
+      progress: progress.toJSON(),
+    }));
   }
 
   /**
@@ -388,10 +527,28 @@ class ShowList {
    * @returns {ShowList}
    */
   static fromJSON(data, getShowById) {
-    //...
-  }
+    const list = new ShowList();
 
-  /* Añadid las funciones que consideréis necesarias */
+    if (!Array.isArray(data) || typeof getShowById !== "function") {
+      console.warn("ShowList.fromJSON: dades o funció getShowById no vàlides.");
+      return list;
+    }
+
+    data.forEach((item) => {
+      const show = getShowById(item?.showId);
+      if (!(show instanceof Show)) {
+        return;
+      }
+      list.addShow(show);
+      const restoredEntry = list.#findEntry(show.id);
+      const restoredProgress = Progress.fromJSON(item?.progress);
+      if (restoredEntry && restoredProgress) {
+        restoredEntry.progress = restoredProgress;
+      }
+    });
+
+    return list;
+  }
 }
 
 /* =====================================================
@@ -404,7 +561,7 @@ class User {
   // Lista de seguimiento: following (objeto ShowList).
 
   /* Constructor */
-  constructor(
+  constructor({
     name,
     surname,
     address,
@@ -413,18 +570,32 @@ class User {
     email,
     username,
     password,
-  ) {
-    this.name = name;
-    this.surname = surname;
-    this.address = address;
-    this.city = city;
-    this.postalCode = postalCode;
-    this.email = email;
-    this.username = username;
-    this.password = password;
+    following,
+  } = {}) {
+    this.name = name ?? "";
+    this.surname = surname ?? "";
+    this.address = address ?? "";
+    this.city = city ?? "";
+    this.postalCode = postalCode ?? "";
+    this.email = email ?? "";
+    this.username = username ?? "";
+    this.password = password ?? "";
+    this.following = following instanceof ShowList ? following : new ShowList();
   }
 
-  toJSON() {}
+  toJSON() {
+    return {
+      name: this.name,
+      surname: this.surname,
+      address: this.address,
+      city: this.city,
+      postalCode: this.postalCode,
+      email: this.email,
+      username: this.username,
+      password: this.password,
+      following: this.following.toJSON(),
+    };
+  }
 
   /**
    * @param {Object}   data
@@ -432,9 +603,22 @@ class User {
    * @returns {User}
    */
   static fromJSON(data, getShowById) {
-    //...
-  }
+    if (!data || typeof data !== "object") {
+      console.warn("User.fromJSON: dades no vàlides per reconstruir User.");
+      return null;
+    }
+    const restoredFollow = ShowList.fromJSON(data.following, getShowById);
 
-  /* Añadid las funciones que consideréis necesarias
-       (por ejemplo, para guardar el usuario en localStorage o recuperarlo) */
+    return new User({
+      name: data.name,
+      surname: data.surname,
+      address: data.address,
+      city: data.city,
+      postalCode: data.postalCode,
+      email: data.email,
+      username: data.username,
+      password: data.password,
+      following: restoredFollow,
+    });
+  }
 }
