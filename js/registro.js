@@ -263,11 +263,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const updatedUsers = [...storedUsers, newUser.toJSON()];
     saveStoredUsers(updatedUsers);
-    window.location.href = "../index.html";
+    window.location.href = "index.html";
   });
 
   // Botón "Volver al login" (#backToLoginButton)
   backToLoginButton?.addEventListener("click", () => {
-    window.location.href = "../index.html";
+    window.location.href = "index.html";
   });
 });
