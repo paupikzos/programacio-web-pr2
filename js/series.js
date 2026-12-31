@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   showLoader(false);
 
   // Generamos las opciones de los filtros a partir del catálogo
-  currentUser = loadCurrentUser();
+  currentUser = getActiveSessionUser(getCatalogShowById);
 
   // Si venimos del detalle, restauramos los filtros y la ordenación
   populateFilterOptions();
@@ -384,21 +384,38 @@ async function toggleFollow(show, button) {
   if (!currentUser || !show) {
     return;
   }
-  const currentlyFollowing = isFollowingShow(show.id);
-  if (currentlyFollowing) {
+  const wasFollowing = isFollowingShow(show.id);
+
+  if (wasFollowing) {
     currentUser.following.removeShow(show.id);
     saveCurrentUser();
   } else {
     currentUser.following.addShow(show);
-    saveCurrentUser();
-    try {
-      await loadEpisodes(show);
-    } catch (error) {
-      console.error("toggleFollow: Error al carregar episodis:", error);
-    }
   }
+  saveCurrentUser();
   updateMenu();
-  updateFollowButton(button, !currentlyFollowing);
+  updateFollowButton(button, !wasFollowing);
+  alert(
+    wasFollowing
+      ? `Has deixat de seguir "${show.name}".`
+      : `Segueixes "${show.name}".`,
+  );
+
+  if (wasFollowing) {
+    if (!isFollowingShow(show.id)) {
+      const cache = readJson(STORAGE_KEYS.episodes, {});
+      delete cache[show.id];
+      writeJson(STORAGE_KEYS.episodes, cache);
+    }
+    return;
+  }
+
+  try {
+    await loadEpisodes(show);
+  } catch (error) {
+    console.error("toggleFollow: Error al carregar episodis:", error);
+    alert(`No s'han pogut carregar els episodis de "${show.name}".`);
+  }
 }
 /* =====================================================
    Indicador de carga (facilitado)

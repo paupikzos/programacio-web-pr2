@@ -61,8 +61,8 @@ function updateMenu() {
 
   const activeUsername = localStorage.getItem(STORAGE_KEYS.session);
   const activeUser = getActiveUserData(activeUsername);
-  const followingList = Array.isArray(activeUser?.following?.following)
-    ? activeUser.following.following
+  const followingList = Array.isArray(activeUser?.following)
+    ? activeUser.following
     : [];
 
   if (userName) {
@@ -114,8 +114,8 @@ ETAPA 6
 */
 
 function getActiveSessionUser(getShowById) {
-  const session = readJson(STORAGE_KEYS.session, null);
-  if (!session.username) {
+  const username = localStorage.getItem(STORAGE_KEYS.session);
+  if (!username) {
     return null;
   }
 
@@ -124,7 +124,7 @@ function getActiveSessionUser(getShowById) {
     return null;
   }
 
-  const rawUser = users.find((user) => user.username === session.username);
+  const rawUser = users.find((user) => user.username === username);
   if (!rawUser) {
     return null;
   }
