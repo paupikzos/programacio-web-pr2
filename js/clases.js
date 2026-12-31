@@ -496,7 +496,7 @@ class ShowList {
       return null;
     }
 
-    if (!hasEpisodeAired(targetEpisode, today)) {
+    if (!hasEpisodeAired(findEpisode, today)) {
       console.warn(
         `ShowList.markWatchedUpTo: l'episodi T${season}E${number} encara no s'ha emès.`,
       );
@@ -504,7 +504,7 @@ class ShowList {
     }
 
     const advanced = entry.progress.advance(season, number);
-    return advanced ? targetEpisode : null;
+    return advanced ? findEpisode : null;
   }
 
   /**
@@ -550,6 +550,26 @@ class ShowList {
     return list;
   }
 }
+
+const findNextEpisode = (progress, episodes) => {
+  //  sense començar, el pròxim és T1E1.
+  if (!progress.hasStarted) {
+    return findEpisodeByNumber(episodes, 1, 1);
+  }
+
+  //  següent episodi de la mateixa temporada.
+  const sameSeason = findEpisodeByNumber(
+    episodes,
+    progress.currentSeason,
+    progress.currentEpisode + 1,
+  );
+
+  //  si no existeix, primer episodi de la temporada següent.
+  //  si tampoc, findEpisodeByNumber retorna null (sèrie acabada).
+  return sameSeason !== null
+    ? sameSeason
+    : findEpisodeByNumber(episodes, progress.currentSeason + 1, 1);
+};
 
 /* =====================================================
    CLASE USER

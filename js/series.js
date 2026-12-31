@@ -83,15 +83,15 @@ function getCatalogShowById(showId) {
 }
 
 function loadCurrentUser() {
-  const session = readJson(STORAGE_KEYS.session, null);
-  if (!session) {
+  const username = localStorage.getItem(STORAGE_KEYS.session);
+  if (!username) {
     return null;
   }
   const users = readJson(STORAGE_KEYS.users, []);
   if (!Array.isArray(users)) {
     return null;
   }
-  const rawUser = users.find((user) => user.username === session.username);
+  const rawUser = users.find((user) => user.username === username);
   if (!rawUser) {
     return null;
   }

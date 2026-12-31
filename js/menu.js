@@ -106,3 +106,48 @@ document.addEventListener("DOMContentLoaded", () => {
     logout();
   });
 });
+
+/*
+--------------------------
+ETAPA 6
+--------------------------
+*/
+
+function getActiveSessionUser(getShowById) {
+  const session = readJson(STORAGE_KEYS.session, null);
+  if (!session.username) {
+    return null;
+  }
+
+  const users = readJson(STORAGE_KEYS.users, []);
+  if (!Array.isArray(users)) {
+    return null;
+  }
+
+  const rawUser = users.find((user) => user.username === session.username);
+  if (!rawUser) {
+    return null;
+  }
+
+  return typeof getShowById === "function"
+    ? User.fromJSON(rawUser, getShowById)
+    : rawUser;
+}
+
+function persistUser(user) {
+  if (!user) {
+    return;
+  }
+
+  const users = readJson(STORAGE_KEYS.users, []);
+  if (!Array.isArray(users)) {
+    return;
+  }
+
+  const serialized = user.toJSON();
+  const exists = users.some((u) => u.username === user.username);
+  const updatedUsers = exists
+    ? users.map((u) => (u.username === user.username ? serialized : u))
+    : [...users, serialized];
+  writeJson(STORAGE_KEYS.users, updatedUsers);
+}
